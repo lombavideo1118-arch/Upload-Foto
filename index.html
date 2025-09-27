@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Foto Jawaban</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+        }
+        .drag-over {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+        .preview-image {
+            transition: all 0.3s ease;
+        }
+        .preview-image:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="bg-white min-h-screen p-4 md:p-8">
+    <!-- Admin Button -->
+    <div class="fixed top-6 right-6 z-30">
+        <button id="adminBtn" class="bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg">
+            Admin
+        </button>
+    </div>
+
+    <!-- Camera Modal -->
+    <div id="cameraModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-40">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+                <div class="p-6 border-b">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-2xl font-bold text-gray-800">Ambil Foto</h2>
+                        <button id="closeCameraModal" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+                    </div>
+                </div>
+                
+                <div class="p-6 max-h-[80vh] overflow-y-auto" id="cameraModalContent">
+                    <div class="relative">
+                        <video id="cameraVideo" class="w-full rounded-lg bg-gray-100" autoplay playsinline></video>
+                        <canvas id="cameraCanvas" class="hidden"></canvas>
+                    </div>
+                    
+                    <div class="flex gap-4 mt-6">
+                        <button id="switchCameraBtn" class="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-xl flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                            Ganti Kamera
+                        </button>
+                        <button id="captureBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-xl flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                            Ambil Foto
+                        </button>
+                    </div>
+                    
+                    <div id="capturedPhoto" class="mt-6 hidden">
+                        <h3 class="text-lg font-semibold mb-4 text-green-600 flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            Foto Berhasil Diambil:
+                        </h3>
+                        <img id="capturedImage" class="w-full max-w-md mx-auto rounded-lg shadow-md border-2 border-green-200">
+                        <div class="flex gap-4 mt-4">
+                            <button id="retakeBtn" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                </svg>
+                                Ambil Ulang
+                            </button>
+                            <button id="useCapturedBtn" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                                Gunakan Foto
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Photo Viewer Modal -->
+    <div id="photoViewerModal" class="fixed inset-0 bg-black bg-opacity-90 hidden z-[100] flex items-center justify-center">
+        <div class="relative max-w-full max-h-full p-4">
+            <button id="closePhotoViewer" class="absolute top-2 right-2 bg-white bg-opacity-20 hover:bg-opacity-30 text-white rounded-full w-10 h-10 flex items-center justify-center text-xl z-10">
+                ×
+            </button>
+            <button id="rotatePhoto" class="absolute top-2 left-2 bg-white bg-opacity-20 hover:bg-opacity-30 text-white rounded-lg px-3 py-2 flex items-center gap-2 text-sm font-medium z-10 transition-all duration-200">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+                Putar
+            </button>
+            <div class="text-center mb-4">
+                <h3 id="photoViewerTitle" class="text-white text-lg font-semibold"></h3>
+                <p id="photoViewerSubtitle" class="text-gray-300 text-sm"></p>
+            </div>
+            <img id="photoViewerImage" class="max-w-full max-h-[80vh] object-contain mx-auto transition-transform duration-300" style="transform: rotate(0deg);">
+        </div>
+    </div>
+
+    <!-- Admin Panel Modal -->
+    <div id="adminModal" class="fixed inset-0 bg-white hidden z-50 overflow-y-auto">
+        <div class="min-h-screen">
+                <div class="p-6 border-b bg-gray-50">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-3xl font-bold text-gray-800">Panel Admin</h2>
+                            <p class="text-gray-600 mt-1">Dokumen Foto Jawaban Siswa</p>
+                        </div>
+                        <button id="closeAdmin" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                            </svg>
+                            Keluar
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Admin Login -->
+                <div id="adminLogin" class="p-6">
+                    <div class="max-w-md mx-auto">
+                        <h3 class="text-lg font-semibold mb-4">Login Admin</h3>
+                        <div class="relative mb-4">
+                            <input type="password" id="adminPassword" placeholder="Masukkan kode akses" 
+                                   class="w-full px-4 py-3 pr-12 border border-gray-300 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            <button type="button" id="togglePassword" class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none">
+                                <svg id="eyeIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                                </svg>
+                                <svg id="eyeOffIcon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L3 3m6.878 6.878L21 21"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <button id="loginBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg">
+                            Masuk
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Admin Dashboard -->
+                <div id="adminDashboard" class="hidden">
+                    <!-- Header with Controls -->
+                    <div class="p-6 border-b bg-gray-50">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-xl font-bold text-gray-800">Panel Admin</h3>
+                            <button id="refreshData" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                </svg>
+                                Refresh Data
+                            </button>
+                        </div>
+                        
+                        <!-- Filters -->
+                        <div class="flex gap-4 mb-4">
+                            <select id="classFilter" class="px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                                <option value="">Semua Kelas</option>
+                            </select>
+                            <select id="starFilter" class="px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                                <option value="">Semua Bintang</option>
+                                <option value="Bintang 1">Bintang 1</option>
+                                <option value="Bintang 2">Bintang 2</option>
+                                <option value="Bintang 3">Bintang 3</option>
+                                <option value="Bintang 4">Bintang 4</option>
+                                <option value="Bintang 5">Bintang 5</option>
+                                <option value="Bintang 6">Bintang 6</option>
+                                <option value="Bintang 7">Bintang 7</option>
+                            </select>
+                            <input type="text" id="searchStudent" placeholder="Cari nama siswa..." 
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                            <button id="downloadData" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm">
+                                Download Data
+                            </button>
+                        </div>
+                        
+                        <!-- Statistics -->
+                        <div class="grid grid-cols-4 gap-4">
+                            <div class="bg-white p-4 rounded-lg text-center">
+                                <div class="text-2xl font-bold text-blue-600" id="totalPhotos">0</div>
+                                <div class="text-sm text-gray-600">Total Foto</div>
+                            </div>
+                            <div class="bg-white p-4 rounded-lg text-center">
+                                <div class="text-2xl font-bold text-green-600" id="totalStudents">0</div>
+                                <div class="text-sm text-gray-600">Total Siswa</div>
+                            </div>
+                            <div class="bg-white p-4 rounded-lg text-center">
+                                <div class="text-2xl font-bold text-purple-600" id="totalClasses">0</div>
+                                <div class="text-sm text-gray-600">Total Kelas</div>
+                            </div>
+                            <div class="bg-white p-4 rounded-lg text-center">
+                                <div class="text-2xl font-bold text-orange-600" id="totalSize">0</div>
+                                <div class="text-sm text-gray-600">Total Size (MB)</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Gallery -->
+                    <div class="p-6">
+                        <div class="flex justify-between items-center mb-6">
+                            <h4 class="text-xl font-semibold">Galeri Foto Jawaban</h4>
+                            <button id="deleteAllBtn" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                                Hapus Semua
+                            </button>
+                        </div>
+                        
+                        <!-- Gallery Grid -->
+                        <div id="filesList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                            <!-- Files will be listed here -->
+                        </div>
+                        
+                        <div id="noFiles" class="text-center text-gray-500 py-16 hidden">
+                            <div class="w-20 h-20 bg-gray-100 rounded-full mx-auto mb-6 flex items-center justify-center">
+                                <svg class="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
+                                </svg>
+                            </div>
+                            <p class="text-lg font-medium">Belum ada foto</p>
+                            <p class="text-sm">Foto yang diupload siswa akan muncul di sini</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-4xl mx-auto">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <div class="w-20 h-20 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg border-2 border-gray-200">
+                <svg class="w-10 h-10 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">Upload Foto Jawaban</h1>
+            <p class="text-gray-600">Ambil foto jawaban yang telah kamu kerjakan</p>
+        </div>
+
+        <!-- Student Info Form -->
+        <div class="mb-8">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Data Siswa</h2>
+            <div class="grid md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Nama Siswa (Kelompok)</label>
+                    <input type="text" id="studentName" placeholder="Masukkan nama" 
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Kelas</label>
+                    <input type="text" id="studentClass" placeholder="Contoh: 11 IPA 1" 
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Jawaban Pada Bintang</label>
+                    <select id="starNumber" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">Pilih Bintang</option>
+                        <option value="Bintang 1">Bintang 1</option>
+                        <option value="Bintang 2">Bintang 2</option>
+                        <option value="Bintang 3">Bintang 3</option>
+                        <option value="Bintang 4">Bintang 4</option>
+                        <option value="Bintang 5">Bintang 5</option>
+                        <option value="Bintang 6">Bintang 6</option>
+                        <option value="Bintang 7">Bintang 7</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="mb-8">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Upload Foto</h2>
+            
+            <!-- Hidden file input -->
+            <input type="file" id="fileInput" multiple accept="image/*" class="hidden">
+            
+            <!-- Upload Methods -->
+            <div class="mb-6">
+                <button id="openCameraBtn" class="w-full flex items-center justify-center p-6 border-2 border-dashed border-blue-300 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-all duration-300">
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                            <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                        </div>
+                        <p class="text-blue-600 font-medium text-lg">Klik untuk memfoto jawaban</p>
+                        <p class="text-gray-500 text-sm">Ambil foto langsung dengan kamera • Bisa lebih dari 1 foto</p>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Preview Area -->
+            <div id="previewArea" class="hidden bg-blue-50 rounded-xl p-6 border-2 border-blue-200">
+                <h3 class="text-lg font-semibold text-blue-800 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                    Preview Foto yang Akan Dikirim
+                    <span id="photoCount" class="bg-blue-600 text-white text-sm px-2 py-1 rounded-full"></span>
+                </h3>
+                <div id="imagePreview" class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
+                    <!-- Preview images will be added here -->
+                </div>
+            </div>
+
+            <!-- Upload Buttons -->
+            <div class="flex gap-3">
+                <!-- Add More Photos Button (Small) -->
+                <button id="addMoreBtn" class="hidden bg-blue-600 hover:bg-blue-700 text-white px-4 py-4 rounded-xl transition-all duration-300 flex items-center gap-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                    </svg>
+                    <span class="font-medium">Tambah Foto</span>
+                </button>
+                
+                <!-- Upload Button -->
+                <button id="uploadBtn" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-4 px-6 rounded-xl disabled:bg-gray-400 disabled:cursor-not-allowed transition-all duration-300" disabled>
+                <span id="uploadBtnText">Kirim Foto</span>
+                <div id="uploadProgress" class="hidden">
+                    <div class="flex items-center justify-center">
+                        <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Mengupload...
+                    </div>
+                </div>
+            </button>
+        </div>
+
+        <!-- Database Setup Instructions (Hidden by default) -->
+        <div id="setupInstructions" class="bg-yellow-50 border border-yellow-200 rounded-2xl p-6 mb-8 hidden">
+            <div class="flex items-start">
+                <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center mr-4 flex-shrink-0">
+                    <svg class="w-6 h-6 text-yellow-600" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                    </svg>
+                </div>
+                <div class="flex-1">
+                    <h3 class="text-lg font-semibold text-yellow-800 mb-2">Kode SQL untuk Setup Database</h3>
+                    <p class="text-yellow-700 mb-4">Copy paste kode berikut ke Supabase SQL Editor:</p>
+                    
+                    <div class="bg-gray-900 rounded-lg p-4 mb-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-green-400 text-sm font-mono">-- Setup Database untuk Upload Foto</span>
+                            <button onclick="copyToClipboard('sqlCode')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs">
+                                Copy
+                            </button>
+                        </div>
+                        <div id="sqlCode" class="text-green-300 text-sm font-mono overflow-x-auto whitespace-pre-wrap">-- 1. Drop tabel jika sudah ada (untuk reset)
+DROP TABLE IF EXISTS uploaded_files CASCADE;
+
+-- 2. Buat tabel baru
+CREATE TABLE uploaded_files (
+  id BIGSERIAL PRIMARY KEY,
+  file_name TEXT NOT NULL,
+  file_size BIGINT NOT NULL,
+  file_type TEXT NOT NULL,
+  file_url TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  student_class TEXT NOT NULL,
+  star_number TEXT NOT NULL,
+  uploaded_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 3. Disable RLS sepenuhnya
+ALTER TABLE uploaded_files DISABLE ROW LEVEL SECURITY;
+
+-- 4. Grant semua permissions
+GRANT ALL PRIVILEGES ON TABLE uploaded_files TO anon;
+GRANT ALL PRIVILEGES ON TABLE uploaded_files TO authenticated;
+GRANT ALL PRIVILEGES ON TABLE uploaded_files TO service_role;
+
+-- 5. Grant permissions untuk sequence
+GRANT ALL PRIVILEGES ON SEQUENCE uploaded_files_id_seq TO anon;
+GRANT ALL PRIVILEGES ON SEQUENCE uploaded_files_id_seq TO authenticated;
+GRANT ALL PRIVILEGES ON SEQUENCE uploaded_files_id_seq TO service_role;
+
+-- 6. Pastikan schema public dapat diakses
+GRANT USAGE ON SCHEMA public TO anon;
+GRANT USAGE ON SCHEMA public TO authenticated;
+
+-- 7. PENTING: Setup Storage Bucket Policies
+-- Hapus semua policy storage yang ada (jika ada)
+DROP POLICY IF EXISTS "Allow public uploads" ON storage.objects;
+DROP POLICY IF EXISTS "Allow public access" ON storage.objects;
+DROP POLICY IF EXISTS "Allow public read" ON storage.objects;
+DROP POLICY IF EXISTS "Allow public delete" ON storage.objects;
+
+-- Buat policy baru untuk storage bucket
+CREATE POLICY "Allow public uploads" ON storage.objects
+FOR INSERT WITH CHECK (bucket_id = 'student-answers');
+
+CREATE POLICY "Allow public read" ON storage.objects
+FOR SELECT USING (bucket_id = 'student-answers');
+
+CREATE POLICY "Allow public delete" ON storage.objects
+FOR DELETE USING (bucket_id = 'student-answers');
+
+-- 8. Verifikasi tabel sudah dibuat dengan benar
+SELECT column_name, data_type 
+FROM information_schema.columns 
+WHERE table_name = 'uploaded_files' 
+ORDER BY ordinal_position;</div>
+                    </div>
+                    
+                    <div class="bg-blue-50 rounded-lg p-4 mb-4">
+                        <h4 class="font-semibold text-blue-800 mb-2">
+                            <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5a2 2 0 012-2h4a2 2 0 012 2v2H8V5z"></path>
+                            </svg>
+                            Langkah Storage Bucket:
+                        </h4>
+                        <ol class="text-sm text-blue-700 space-y-1">
+                            <li>1. Buka Supabase Dashboard → Storage</li>
+                            <li>2. Klik "New Bucket"</li>
+                            <li>3. Nama: <code class="bg-blue-100 px-2 py-1 rounded">student-answers</code></li>
+                            <li>4. Centang "Public bucket"</li>
+                            <li>5. Klik "Create bucket"</li>
+                        </ol>
+                    </div>
+                    
+                    <div class="flex gap-2">
+                        <button id="hideSetup" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            Sudah Setup
+                        </button>
+                        <button onclick="testConnection()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            Test Koneksi
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Success Message -->
+        <div id="successMessage" class="bg-green-50 border border-green-200 rounded-2xl p-8 hidden text-center">
+            <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-10 h-10 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-green-800 mb-2">Foto Berhasil Dikirim!</h3>
+            <p class="text-green-700 mb-4">Foto jawaban telah berhasil dikirim dan disimpan ke database.</p>
+            <div class="flex justify-center">
+                <button onclick="location.reload()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-semibold">
+                    Upload Foto Lagi
+                </button>
+            </div>
+        </div>
+
+        <!-- Error Message -->
+        <div id="errorMessage" class="bg-red-50 border border-red-200 rounded-2xl p-8 hidden text-center">
+            <div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-10 h-10 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
+                </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-red-800 mb-2">Terjadi Kesalahan</h3>
+            <p id="errorMessageText" class="text-red-700 mb-4">Gagal mengirim foto. Silakan coba lagi.</p>
+            <div class="flex gap-3 justify-center">
+                <button onclick="location.reload()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-semibold">
+                    Coba Lagi
+                </button>
+                <button onclick="document.getElementById('setupInstructions').classList.remove('hidden')" class="bg-yellow-600 hover:bg-yellow-700 text-white px-6 py-3 rounded-xl font-semibold">
+                    Lihat Setup Database
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Copyright -->
+    <div class="text-center py-6 mt-8">
+        <p class="text-xs text-gray-400">© rzkybdprsty</p>
+    </div>
+
+    <script>
+        // Supabase configuration
+        const SUPABASE_URL = 'https://oogahsywdhicqmhdhxdp.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9vZ2Foc3l3ZGhpY3FtaGRoeGRwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg5MjY1NjgsImV4cCI6MjA3NDUwMjU2OH0.aB4Hqri-RjtWAnAIT-yIpzXHHIE83fNXazpZCMSmgQs';
+        
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // Global variables
+        let selectedFiles = [];
+        let currentStream = null;
+        let currentFacingMode = 'environment';
+
+        // DOM elements
+        const studentNameInput = document.getElementById('studentName');
+        const studentClassInput = document.getElementById('studentClass');
+        const starNumberInput = document.getElementById('starNumber');
+        const fileInput = document.getElementById('fileInput');
+        const fileDropZone = document.getElementById('fileDropZone');
+        const previewArea = document.getElementById('previewArea');
+        const imagePreview = document.getElementById('imagePreview');
+        const addMorePhotos = document.getElementById('addMorePhotos');
+        const addMoreBtn = document.getElementById('addMoreBtn');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const uploadBtnText = document.getElementById('uploadBtnText');
+        const uploadProgress = document.getElementById('uploadProgress');
+        const successMessage = document.getElementById('successMessage');
+
+        // Camera elements
+        const openCameraBtn = document.getElementById('openCameraBtn');
+        const cameraModal = document.getElementById('cameraModal');
+        const closeCameraModal = document.getElementById('closeCameraModal');
+        const cameraVideo = document.getElementById('cameraVideo');
+        const cameraCanvas = document.getElementById('cameraCanvas');
+        const captureBtn = document.getElementById('captureBtn');
+        const switchCameraBtn = document.getElementById('switchCameraBtn');
+        const capturedPhoto = document.getElementById('capturedPhoto');
+        const capturedImage = document.getElementById('capturedImage');
+        const retakeBtn = document.getElementById('retakeBtn');
+        const useCapturedBtn = document.getElementById('useCapturedBtn');
+
+        // Admin elements
+        const adminBtn = document.getElementById('adminBtn');
+        const adminModal = document.getElementById('adminModal');
+        const closeAdmin = document.getElementById('closeAdmin');
+        const adminLogin = document.getElementById('adminLogin');
+        const adminDashboard = document.getElementById('adminDashboard');
+        const adminPassword = document.getElementById('adminPassword');
+        const loginBtn = document.getElementById('loginBtn');
+
+        // Event listeners
+        if (fileDropZone) {
+            fileDropZone.addEventListener('click', () => fileInput.click());
+            fileDropZone.addEventListener('dragover', handleDragOver);
+            fileDropZone.addEventListener('drop', handleDrop);
+        }
+        if (fileInput) {
+            fileInput.addEventListener('change', handleFileSelect);
+        }
+        uploadBtn.addEventListener('click', handleUpload);
+
+        // Camera event listeners
+        openCameraBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            console.log('Camera button clicked');
+            
+            // Check if student data is filled
+            const studentName = studentNameInput.value.trim();
+            const studentClass = studentClassInput.value.trim();
+            const starNumber = starNumberInput.value.trim();
+            
+            if (!studentName || !studentClass || !starNumber) {
+                showNotification('Lengkapi data siswa terlebih dahulu sebelum mengambil foto!', 'error');
+                return;
+            }
+            
+            openCamera();
+        });
+        closeCameraModal.addEventListener('click', closeCamera);
+        captureBtn.addEventListener('click', capturePhoto);
+        switchCameraBtn.addEventListener('click', switchCamera);
+        retakeBtn.addEventListener('click', retakePhoto);
+        useCapturedBtn.addEventListener('click', useCapturedPhoto);
+
+        // Add more photos event listener
+        addMoreBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            
+            // Check if student data is filled
+            const studentName = studentNameInput.value.trim();
+            const studentClass = studentClassInput.value.trim();
+            const starNumber = starNumberInput.value.trim();
+            
+            if (!studentName || !studentClass || !starNumber) {
+                showNotification('Lengkapi data siswa terlebih dahulu sebelum menambah foto!', 'error');
+                return;
+            }
+            
+            openCamera();
+        });
+
+        // Admin event listeners
+        adminBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            console.log('Admin button clicked');
+            adminModal.classList.remove('hidden');
+        });
+        closeAdmin.addEventListener('click', () => adminModal.classList.add('hidden'));
+        loginBtn.addEventListener('click', handleAdminLogin);
+        
+        // Password toggle functionality
+        document.getElementById('togglePassword').addEventListener('click', () => {
+            const passwordInput = document.getElementById('adminPassword');
+            const eyeIcon = document.getElementById('eyeIcon');
+            const eyeOffIcon = document.getElementById('eyeOffIcon');
+            
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                eyeIcon.classList.add('hidden');
+                eyeOffIcon.classList.remove('hidden');
+            } else {
+                passwordInput.type = 'password';
+                eyeIcon.classList.remove('hidden');
+                eyeOffIcon.classList.add('hidden');
+            }
+        });
+
+        // File handling functions
+        function handleDragOver(e) {
+            e.preventDefault();
+            fileDropZone.classList.add('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            fileDropZone.classList.remove('drag-over');
+            const files = Array.from(e.dataTransfer.files);
+            addFiles(files);
+        }
+
+        function handleFileSelect(e) {
+            const files = Array.from(e.target.files);
+            addFiles(files);
+        }
+
+        function addFiles(files) {
+            const imageFiles = files.filter(file => file.type.startsWith('image/'));
+            selectedFiles = [...selectedFiles, ...imageFiles];
+            updatePreview();
+            updateUploadButton();
+        }
+
+        function updatePreview() {
+            const photoCountElement = document.getElementById('photoCount');
+            
+            if (selectedFiles.length === 0) {
+                previewArea.classList.add('hidden');
+                addMoreBtn.classList.add('hidden');
+                return;
+            }
+
+            previewArea.classList.remove('hidden');
+            addMoreBtn.classList.remove('hidden');
+            imagePreview.innerHTML = '';
+            
+            // Update photo count
+            photoCountElement.textContent = `${selectedFiles.length} foto`;
+
+            selectedFiles.forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const div = document.createElement('div');
+                    div.className = 'relative preview-image bg-white rounded-lg overflow-hidden shadow-md';
+                    div.innerHTML = `
+                        <img src="${e.target.result}" class="w-full h-32 object-cover">
+                        <button onclick="removeFile(${index})" class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-7 h-7 flex items-center justify-center text-sm hover:bg-red-600 shadow-lg">
+                            ×
+                        </button>
+                        <div class="p-2">
+                            <p class="text-xs text-gray-600 truncate font-medium">${file.name}</p>
+                            <p class="text-xs text-gray-400">${(file.size / (1024 * 1024)).toFixed(2)} MB</p>
+                        </div>
+                    `;
+                    imagePreview.appendChild(div);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function removeFile(index) {
+            selectedFiles.splice(index, 1);
+            updatePreview();
+            updateUploadButton();
+        }
+
+        function updateUploadButton() {
+            const hasFiles = selectedFiles.length > 0;
+            const hasStudentInfo = studentNameInput.value.trim() && studentClassInput.value.trim() && starNumberInput.value.trim();
+            uploadBtn.disabled = !hasFiles || !hasStudentInfo;
+        }
+
+        // Camera functions
+        async function openCamera() {
+            try {
+                cameraModal.classList.remove('hidden');
+                await startCamera();
+            } catch (error) {
+                console.error('Error opening camera:', error);
+                showNotification('Tidak dapat mengakses kamera. Pastikan izin kamera telah diberikan.', 'error');
+            }
+        }
+
+        async function startCamera() {
+            try {
+                if (currentStream) {
+                    currentStream.getTracks().forEach(track => track.stop());
+                }
+
+                const constraints = {
+                    video: {
+                        facingMode: currentFacingMode,
+                        width: { ideal: 2560 },
+                        height: { ideal: 1440 },
+                        focusMode: 'continuous',
+                        focusDistance: 1
+                    }
+                };
+
+                currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+                cameraVideo.srcObject = currentStream;
+            } catch (error) {
+                console.error('Error starting camera:', error);
+                throw error;
+            }
+        }
+
+        function closeCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+            cameraModal.classList.add('hidden');
+            capturedPhoto.classList.add('hidden');
+        }
+
+        function capturePhoto() {
+            const canvas = cameraCanvas;
+            const video = cameraVideo;
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            const dataURL = canvas.toDataURL('image/jpeg', 0.8);
+            capturedImage.src = dataURL;
+            capturedPhoto.classList.remove('hidden');
+            
+            // Auto scroll to show captured photo
+            setTimeout(() => {
+                const capturedPhotoElement = document.getElementById('capturedPhoto');
+                capturedPhotoElement.scrollIntoView({ 
+                    behavior: 'smooth', 
+                    block: 'center' 
+                });
+            }, 100);
+        }
+
+        function retakePhoto() {
+            capturedPhoto.classList.add('hidden');
+        }
+
+        function useCapturedPhoto() {
+            const canvas = cameraCanvas;
+            canvas.toBlob((blob) => {
+                const file = new File([blob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' });
+                addFiles([file]);
+                closeCamera();
+                
+                // Auto scroll to preview area after adding photo
+                setTimeout(() => {
+                    const previewArea = document.getElementById('previewArea');
+                    if (previewArea && !previewArea.classList.contains('hidden')) {
+                        previewArea.scrollIntoView({ 
+                            behavior: 'smooth', 
+                            block: 'start' 
+                        });
+                    }
+                }, 300);
+            }, 'image/jpeg', 0.8);
+        }
+
+        async function switchCamera() {
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            await startCamera();
+        }
+
+        // Upload function
+        async function handleUpload() {
+            if (selectedFiles.length === 0) {
+                showNotification('Pilih foto terlebih dahulu!', 'error');
+                return;
+            }
+
+            const studentName = studentNameInput.value.trim();
+            const studentClass = studentClassInput.value.trim();
+            const starNumber = starNumberInput.value.trim();
+
+            if (!studentName || !studentClass || !starNumber) {
+                showNotification('Lengkapi data siswa terlebih dahulu!', 'error');
+                return;
+            }
+
+            uploadBtn.disabled = true;
+            uploadBtnText.classList.add('hidden');
+            uploadProgress.classList.remove('hidden');
+
+            try {
+                // Test connection first
+                console.log('Testing Supabase connection...');
+                const { data: testData, error: testError } = await supabase
+                    .from('uploaded_files')
+                    .select('count')
+                    .limit(1);
+
+                if (testError) {
+                    console.error('Database connection error:', testError);
+                    throw new Error(`Database tidak dapat diakses: ${testError.message}`);
+                }
+
+                console.log('Database connection successful');
+
+                for (const file of selectedFiles) {
+                    console.log(`Uploading file: ${file.name}`);
+                    const fileName = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${file.name}`;
+                    
+                    // Upload to Supabase Storage
+                    const { data: uploadData, error: uploadError } = await supabase.storage
+                        .from('student-answers')
+                        .upload(fileName, file, {
+                            cacheControl: '3600',
+                            upsert: false
+                        });
+
+                    if (uploadError) {
+                        console.error('Storage upload error:', uploadError);
+                        throw new Error(`Gagal upload ke storage: ${uploadError.message}`);
+                    }
+
+                    console.log('File uploaded to storage:', uploadData);
+
+                    // Get public URL
+                    const { data: urlData } = supabase.storage
+                        .from('student-answers')
+                        .getPublicUrl(fileName);
+
+                    console.log('Public URL generated:', urlData.publicUrl);
+
+                    // Save metadata to database
+                    const { data: dbData, error: dbError } = await supabase
+                        .from('uploaded_files')
+                        .insert({
+                            file_name: file.name,
+                            file_size: file.size,
+                            file_type: file.type,
+                            file_url: urlData.publicUrl,
+                            student_name: studentName,
+                            student_class: studentClass,
+                            star_number: starNumber
+                        })
+                        .select();
+
+                    if (dbError) {
+                        console.error('Database insert error:', dbError);
+                        throw new Error(`Gagal simpan ke database: ${dbError.message}`);
+                    }
+
+                    console.log('Data saved to database:', dbData);
+                }
+
+                // Reset form
+                selectedFiles = [];
+                studentNameInput.value = '';
+                studentClassInput.value = '';
+                starNumberInput.value = '';
+                fileInput.value = '';
+                updatePreview();
+                
+                // Hide both student info and upload sections, show only success message
+                document.querySelector('.mb-8').classList.add('hidden'); // Student info section
+                document.querySelector('.mb-8:nth-of-type(2)').classList.add('hidden'); // Upload section
+                successMessage.classList.remove('hidden');
+                
+                // Show success notification with instructions
+                showNotification('Foto berhasil dikirim! Refresh halaman untuk upload lagi.', 'success');
+
+            } catch (error) {
+                console.error('Upload error:', error);
+                let errorMessage = 'Gagal mengupload foto. ';
+                
+                if (error.message.includes('Database tidak dapat diakses')) {
+                    errorMessage += 'Pastikan tabel database sudah dibuat dengan benar.';
+                } else if (error.message.includes('Storage')) {
+                    errorMessage += 'Pastikan storage bucket "student-answers" sudah dibuat.';
+                } else if (error.message.includes('JWT')) {
+                    errorMessage += 'Konfigurasi API key tidak valid.';
+                } else {
+                    errorMessage += error.message || 'Silakan coba lagi.';
+                }
+                
+                // Show error message section
+                document.getElementById('errorMessageText').textContent = errorMessage;
+                document.querySelector('.mb-8').classList.add('hidden'); // Student info section
+                document.querySelector('.mb-8:nth-of-type(2)').classList.add('hidden'); // Upload section
+                document.getElementById('errorMessage').classList.remove('hidden');
+                
+                showNotification(errorMessage, 'error');
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtnText.classList.remove('hidden');
+                uploadProgress.classList.add('hidden');
+                updateUploadButton();
+            }
+        }
+
+        // Admin functions
+        async function handleAdminLogin() {
+            const password = adminPassword.value;
+            if (password === 'gomatriksadmin1') {
+                adminLogin.classList.add('hidden');
+                adminDashboard.classList.remove('hidden');
+                await loadAdminData();
+            } else {
+                showNotification('Kode akses salah!', 'error');
+            }
+        }
+
+        async function loadAdminData(searchTerm = '', classFilter = '', starFilter = '') {
+            try {
+                let query = supabase
+                    .from('uploaded_files')
+                    .select('*')
+                    .order('uploaded_at', { ascending: false });
+
+                if (searchTerm) {
+                    query = query.ilike('student_name', `%${searchTerm}%`);
+                }
+                if (classFilter) {
+                    query = query.eq('student_class', classFilter);
+                }
+                if (starFilter) {
+                    query = query.eq('star_number', starFilter);
+                }
+
+                const { data, error } = await query;
+                if (error) throw error;
+
+                // Update statistics
+                const totalPhotos = document.getElementById('totalPhotos');
+                const totalStudents = document.getElementById('totalStudents');
+                const totalClasses = document.getElementById('totalClasses');
+                const totalSize = document.getElementById('totalSize');
+                const filesList = document.getElementById('filesList');
+                const noFiles = document.getElementById('noFiles');
+                const classFilterSelect = document.getElementById('classFilter');
+
+                // Calculate statistics
+                const uniqueStudents = [...new Set(data.map(file => file.student_name))];
+                const uniqueClasses = [...new Set(data.map(file => file.student_class).filter(Boolean))];
+                const totalSizeBytes = data.reduce((sum, file) => sum + file.file_size, 0);
+
+                totalPhotos.textContent = data.length;
+                totalStudents.textContent = uniqueStudents.length;
+                totalClasses.textContent = uniqueClasses.length;
+                totalSize.textContent = (totalSizeBytes / (1024 * 1024)).toFixed(1);
+
+                // Update class filter options
+                classFilterSelect.innerHTML = '<option value="">Semua Kelas</option>';
+                uniqueClasses.forEach(className => {
+                    const option = document.createElement('option');
+                    option.value = className;
+                    option.textContent = className;
+                    if (className === classFilter) option.selected = true;
+                    classFilterSelect.appendChild(option);
+                });
+
+                if (data.length === 0) {
+                    filesList.classList.add('hidden');
+                    noFiles.classList.remove('hidden');
+                } else {
+                    filesList.classList.remove('hidden');
+                    noFiles.classList.add('hidden');
+                    
+                    filesList.innerHTML = data.map(file => `
+                        <div class="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
+                            <div class="aspect-square relative">
+                                <img src="${file.file_url}" class="w-full h-full object-cover" alt="Foto Jawaban">
+                                <div class="absolute top-2 right-2">
+                                    <button onclick="deleteFile(${file.id})" class="bg-red-500 hover:bg-red-600 text-white p-2 rounded-full shadow-lg">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="p-4">
+                                <div class="mb-3">
+                                    <h3 class="font-bold text-lg text-gray-800">${file.student_name}</h3>
+                                    <div class="flex items-center gap-2 text-sm text-gray-600 mt-1">
+                                        <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full">${file.student_class || 'Tidak ada kelas'}</span>
+                                        <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded-full">${file.star_number}</span>
+                                    </div>
+                                </div>
+                                <div class="text-xs text-gray-500 mb-3">
+                                    <p class="truncate">${file.file_name}</p>
+                                    <p>${new Date(file.uploaded_at).toLocaleDateString('id-ID', {timeZone: 'Asia/Jakarta'})} ${new Date(file.uploaded_at).toLocaleTimeString('id-ID', {timeZone: 'Asia/Jakarta', hour12: false})} WIB • ${(file.file_size / (1024 * 1024)).toFixed(2)} MB</p>
+                                </div>
+                                <button onclick="openPhotoViewer('${file.file_url}', '${file.student_name}', '${file.file_name}')" class="w-full bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-lg text-sm font-medium text-center block transition-colors">
+                                    Lihat Foto
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                // Setup event listeners
+                document.getElementById('refreshData').onclick = () => loadAdminData();
+                document.getElementById('downloadData').onclick = () => exportData(data);
+                document.getElementById('deleteAllBtn').onclick = () => deleteAllFiles();
+                document.getElementById('classFilter').onchange = (e) => loadAdminData(
+                    document.getElementById('searchStudent').value, 
+                    e.target.value, 
+                    document.getElementById('starFilter').value
+                );
+                document.getElementById('starFilter').onchange = (e) => loadAdminData(
+                    document.getElementById('searchStudent').value, 
+                    document.getElementById('classFilter').value, 
+                    e.target.value
+                );
+                document.getElementById('searchStudent').oninput = (e) => loadAdminData(
+                    e.target.value, 
+                    document.getElementById('classFilter').value, 
+                    document.getElementById('starFilter').value
+                );
+
+            } catch (error) {
+                console.error('Error loading admin data:', error);
+                showNotification('Gagal memuat data admin', 'error');
+            }
+        }
+
+        async function deleteFile(id) {
+            if (!confirm('Yakin ingin menghapus foto ini?\n\nTindakan ini tidak dapat dibatalkan!')) return;
+
+            try {
+                showNotification('Menghapus foto...', 'info');
+
+                // Get file info first to delete from storage
+                const { data: fileData, error: fetchError } = await supabase
+                    .from('uploaded_files')
+                    .select('file_url, file_name')
+                    .eq('id', id)
+                    .single();
+
+                if (fetchError) throw fetchError;
+
+                // Extract filename from URL for storage deletion
+                const urlParts = fileData.file_url.split('/');
+                const fileName = urlParts[urlParts.length - 1];
+                
+                // Delete from storage first
+                const { error: storageError } = await supabase.storage
+                    .from('student-answers')
+                    .remove([fileName]);
+
+                if (storageError) {
+                    console.warn('Storage deletion warning:', storageError);
+                    // Continue with database deletion even if storage fails
+                }
+
+                // Delete from database
+                const { error: dbError } = await supabase
+                    .from('uploaded_files')
+                    .delete()
+                    .eq('id', id);
+
+                if (dbError) throw dbError;
+
+                showNotification(`Foto "${fileData.file_name}" berhasil dihapus`, 'success');
+                await loadAdminData();
+            } catch (error) {
+                console.error('Error deleting file:', error);
+                showNotification(`Gagal menghapus foto: ${error.message}`, 'error');
+            }
+        }
+
+        async function deleteAllFiles() {
+            // Get current file count first
+            const { data: countData, error: countError } = await supabase
+                .from('uploaded_files')
+                .select('id', { count: 'exact' });
+
+            if (countError) {
+                showNotification('Gagal mengecek jumlah file', 'error');
+                return;
+            }
+
+            const fileCount = countData.length;
+            if (fileCount === 0) {
+                showNotification('Tidak ada file untuk dihapus', 'info');
+                return;
+            }
+
+            if (!confirm(`PERINGATAN BESAR!\n\nAnda akan menghapus ${fileCount} foto secara permanen!\n\nTindakan ini TIDAK DAPAT DIBATALKAN!\n\nYakin ingin melanjutkan?`)) return;
+            if (!confirm(`Konfirmasi terakhir:\n\nHapus ${fileCount} foto dari database dan storage?\n\nKlik OK untuk menghapus SEMUA foto.`)) return;
+
+            try {
+                showNotification(`Menghapus ${fileCount} foto... Mohon tunggu...`, 'info');
+
+                // Get all files with their URLs
+                const { data: allFiles, error: fetchError } = await supabase
+                    .from('uploaded_files')
+                    .select('file_url, file_name');
+
+                if (fetchError) throw fetchError;
+
+                let deletedCount = 0;
+                let storageErrors = 0;
+
+                // Delete from storage first (batch operation)
+                if (allFiles.length > 0) {
+                    const fileNames = allFiles.map(file => {
+                        const urlParts = file.file_url.split('/');
+                        return urlParts[urlParts.length - 1];
+                    });
+                    
+                    const { error: storageError } = await supabase.storage
+                        .from('student-answers')
+                        .remove(fileNames);
+
+                    if (storageError) {
+                        console.warn('Storage batch deletion warning:', storageError);
+                        storageErrors = fileNames.length;
+                    }
+                }
+
+                // Delete all from database
+                const { error: dbError } = await supabase
+                    .from('uploaded_files')
+                    .delete()
+                    .neq('id', 0); // Delete all records
+
+                if (dbError) throw dbError;
+
+                deletedCount = fileCount;
+
+                // Show detailed success message
+                let message = `${deletedCount} foto berhasil dihapus dari database`;
+                if (storageErrors > 0) {
+                    message += `\n${storageErrors} file mungkin masih tersisa di storage`;
+                }
+
+                showNotification(message, 'success');
+                await loadAdminData();
+            } catch (error) {
+                console.error('Error deleting all files:', error);
+                showNotification(`Gagal menghapus semua foto: ${error.message}`, 'error');
+            }
+        }
+
+        async function exportData(data) {
+            try {
+                showNotification('Menyiapkan file download...', 'info');
+
+                // Get fresh data if not provided
+                if (!data || data.length === 0) {
+                    const { data: freshData, error } = await supabase
+                        .from('uploaded_files')
+                        .select('*')
+                        .order('uploaded_at', { ascending: false });
+                    
+                    if (error) throw error;
+                    data = freshData;
+                }
+
+                if (data.length === 0) {
+                    showNotification('Tidak ada data untuk didownload', 'info');
+                    return;
+                }
+
+                // Create comprehensive CSV with proper formatting
+                const csvHeaders = [
+                    'No',
+                    'ID File', 
+                    'Nama Siswa/Kelompok', 
+                    'Kelas', 
+                    'Nomor Bintang', 
+                    'Nama File', 
+                    'Ukuran File (MB)', 
+                    'Tipe File', 
+                    'URL Foto', 
+                    'Tanggal Upload',
+                    'Waktu Upload'
+                ];
+
+                const csvRows = data.map((file, index) => [
+                    index + 1,
+                    file.id,
+                    `"${file.student_name}"`, // Quoted to handle commas in names
+                    file.student_class || 'Tidak ada kelas',
+                    file.star_number,
+                    `"${file.file_name}"`, // Quoted to handle commas in filenames
+                    (file.file_size / (1024 * 1024)).toFixed(2),
+                    file.file_type,
+                    file.file_url,
+                    new Date(file.uploaded_at).toLocaleDateString('id-ID', {timeZone: 'Asia/Jakarta'}),
+                    new Date(file.uploaded_at).toLocaleTimeString('id-ID', {timeZone: 'Asia/Jakarta', hour12: false}) + ' WIB'
+                ]);
+
+                // Combine headers and data
+                const csvContent = [csvHeaders, ...csvRows]
+                    .map(row => row.join(','))
+                    .join('\n');
+
+                // Add BOM for proper UTF-8 encoding in Excel
+                const BOM = '\uFEFF';
+                const blob = new Blob([BOM + csvContent], { 
+                    type: 'text/csv;charset=utf-8' 
+                });
+
+                // Generate filename with timestamp
+                const now = new Date();
+                const dateStr = now.toISOString().split('T')[0];
+                const timeStr = now.toTimeString().split(' ')[0].replace(/:/g, '-');
+                const filename = `data-upload-foto-jawaban_${dateStr}_${timeStr}.csv`;
+
+                // Create download link
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.style.display = 'none';
+                
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                showNotification(`Data berhasil didownload: ${filename}`, 'success');
+
+                // Show summary
+                const summary = {
+                    totalFiles: data.length,
+                    totalStudents: [...new Set(data.map(f => f.student_name))].length,
+                    totalClasses: [...new Set(data.map(f => f.student_class).filter(Boolean))].length,
+                    totalSize: (data.reduce((sum, f) => sum + f.file_size, 0) / (1024 * 1024)).toFixed(2)
+                };
+
+                console.log('Download Summary:', summary);
+
+            } catch (error) {
+                console.error('Error exporting data:', error);
+                showNotification(`❌ Gagal mendownload data: ${error.message}`, 'error');
+            }
+        }
+
+        // Finish upload function
+        function finishUpload() {
+            if (confirm('Yakin ingin selesai upload dan menutup website?')) {
+                // Try to close the window/tab
+                window.close();
+                
+                // If window.close() doesn't work (some browsers block it), redirect to blank page
+                setTimeout(() => {
+                    window.location.href = 'about:blank';
+                }, 100);
+            }
+        }
+
+        // Utility functions
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500';
+            
+            notification.className = `fixed top-4 right-4 ${bgColor} text-white px-6 py-3 rounded-lg shadow-lg z-50 transform translate-x-full transition-transform duration-300`;
+            notification.innerHTML = `
+                <div class="flex items-center">
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.classList.remove('translate-x-full');
+            }, 100);
+            
+            setTimeout(() => {
+                notification.classList.add('translate-x-full');
+                setTimeout(() => {
+                    if (document.body.contains(notification)) {
+                        document.body.removeChild(notification);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        // Update upload button when student info changes
+        studentNameInput.addEventListener('input', updateUploadButton);
+        studentClassInput.addEventListener('input', updateUploadButton);
+        starNumberInput.addEventListener('change', updateUploadButton);
+
+        // Hide setup instructions
+        document.getElementById('hideSetup').addEventListener('click', () => {
+            document.getElementById('setupInstructions').classList.add('hidden');
+        });
+
+        // Copy to clipboard function
+        function copyToClipboard(elementId) {
+            const element = document.getElementById(elementId);
+            const text = element.textContent;
+            
+            navigator.clipboard.writeText(text).then(() => {
+                showNotification('Kode SQL berhasil dicopy!', 'success');
+            }).catch(() => {
+                // Fallback for older browsers
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                showNotification('Kode SQL berhasil dicopy!', 'success');
+            });
+        }
+
+        // Test connection function
+        async function testConnection() {
+            showNotification('Mengetes koneksi database...', 'info');
+            
+            try {
+                // Test database connection
+                const { data: tableData, error: tableError } = await supabase
+                    .from('uploaded_files')
+                    .select('count')
+                    .limit(1);
+
+                if (tableError) {
+                    throw new Error(`Tabel belum dibuat: ${tableError.message}`);
+                }
+
+                // Test storage bucket
+                const { data: bucketData, error: bucketError } = await supabase.storage
+                    .from('student-answers')
+                    .list('', { limit: 1 });
+
+                if (bucketError) {
+                    throw new Error(`Storage bucket belum dibuat: ${bucketError.message}`);
+                }
+
+                showNotification('✅ Database dan storage siap digunakan!', 'success');
+                
+            } catch (error) {
+                console.error('Connection test failed:', error);
+                showNotification(`❌ ${error.message}`, 'error');
+            }
+        }
+
+        // Photo Viewer Functions
+        let currentRotation = 0;
+
+        function openPhotoViewer(imageUrl, studentName, fileName) {
+            const modal = document.getElementById('photoViewerModal');
+            const image = document.getElementById('photoViewerImage');
+            const title = document.getElementById('photoViewerTitle');
+            const subtitle = document.getElementById('photoViewerSubtitle');
+            
+            // Reset rotation
+            currentRotation = 0;
+            image.style.transform = 'rotate(0deg)';
+            
+            // Set image and info
+            image.src = imageUrl;
+            title.textContent = studentName;
+            subtitle.textContent = fileName;
+            
+            // Show modal
+            modal.classList.remove('hidden');
+            
+            // Add event listeners
+            document.getElementById('closePhotoViewer').onclick = closePhotoViewer;
+            document.getElementById('rotatePhoto').onclick = rotatePhotoImage;
+            
+            // Close on background click
+            modal.onclick = (e) => {
+                if (e.target === modal) {
+                    closePhotoViewer();
+                }
+            };
+            
+            // Keyboard controls
+            document.addEventListener('keydown', handlePhotoViewerKeys);
+        }
+
+        function closePhotoViewer() {
+            const modal = document.getElementById('photoViewerModal');
+            modal.classList.add('hidden');
+            document.removeEventListener('keydown', handlePhotoViewerKeys);
+        }
+
+        function rotatePhotoImage() {
+            currentRotation += 90;
+            if (currentRotation >= 360) currentRotation = 0;
+            
+            const image = document.getElementById('photoViewerImage');
+            image.style.transform = `rotate(${currentRotation}deg)`;
+        }
+
+        function handlePhotoViewerKeys(e) {
+            switch(e.key) {
+                case 'Escape':
+                    closePhotoViewer();
+                    break;
+                case 'r':
+                case 'R':
+                    rotatePhotoImage();
+                    break;
+            }
+        }
+
+        // Initialize
+        updateUploadButton();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9858dfb4d0db4096',t:'MTc1ODk1MzgwMy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
